@@ -4,6 +4,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 import database
+from bill_page import BillPage
 
 CATEGORIES = {
     "支出": ["餐饮", "交通", "购物", "住宿", "学习", "娱乐", "医疗", "其他"],
@@ -37,8 +38,12 @@ def is_valid_date(text):
 class App:
     def __init__(self, root):
         root.title("个人记账本")
-        frame = ttk.Frame(root, padding=20)
-        frame.pack()
+        tabs = ttk.Notebook(root)
+        tabs.pack(fill="both", expand=True)
+        frame = ttk.Frame(tabs, padding=20)
+        self.bill_page = BillPage(tabs, CATEGORIES)
+        tabs.add(frame, text="记账")
+        tabs.add(self.bill_page.frame, text="账单")
 
         self.type_var = tk.StringVar(value="支出")
         self.amount_var = tk.StringVar()
@@ -93,6 +98,7 @@ class App:
             self.amount_var.set("")
             self.note_var.set("")
             self.amount_entry.focus()
+            self.bill_page.refresh()  # 账单页同步更新
             messagebox.showinfo("成功", "已保存")
 
 

@@ -45,6 +45,27 @@ def get_records():
     return rows
 
 
+def query_records(month="", type_="", category=""):
+    """按条件查询；参数留空表示不限制这一项"""
+    sql = ("SELECT id, type, amount_cents, category, date, note "
+           "FROM records WHERE 1=1")
+    params = []
+    if month:
+        sql += " AND date LIKE ?"
+        params.append(month + "-%")
+    if type_:
+        sql += " AND type = ?"
+        params.append(type_)
+    if category:
+        sql += " AND category = ?"
+        params.append(category)
+    sql += " ORDER BY date DESC, id DESC"
+    conn = sqlite3.connect(DB_PATH)
+    rows = conn.execute(sql, params).fetchall()
+    conn.close()
+    return rows
+
+
 if __name__ == "__main__":
     # 直接运行本文件时做一个小测试
     init_db()
