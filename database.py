@@ -66,6 +66,26 @@ def query_records(month="", type_="", category=""):
     return rows
 
 
+def update_record(record_id, type_, amount_cents, category, date, note):
+    """按 id 修改一条记录"""
+    conn = sqlite3.connect(DB_PATH)
+    conn.execute(
+        "UPDATE records SET type = ?, amount_cents = ?, category = ?, "
+        "date = ?, note = ? WHERE id = ?",
+        (type_, amount_cents, category, date, note, record_id),
+    )
+    conn.commit()
+    conn.close()
+
+
+def delete_record(record_id):
+    """按 id 删除一条记录"""
+    conn = sqlite3.connect(DB_PATH)
+    conn.execute("DELETE FROM records WHERE id = ?", (record_id,))
+    conn.commit()
+    conn.close()
+
+
 if __name__ == "__main__":
     # 直接运行本文件时做一个小测试
     init_db()

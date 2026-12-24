@@ -3,6 +3,7 @@ from tkinter import ttk, messagebox
 from datetime import date, datetime
 
 import database
+from validators import parse_amount, is_valid_date
 
 
 class BillPage:
@@ -37,6 +38,12 @@ class BillPage:
             self.tree.heading(col, text=title)
             self.tree.column(col, width=90)
         self.tree.pack(fill="both", expand=True, pady=10)
+
+        # 操作按钮
+        actions = ttk.Frame(self.frame)
+        actions.pack(anchor="e")
+        ttk.Button(actions, text="修改", command=self.edit).pack(side="left", padx=5)
+        ttk.Button(actions, text="删除", command=self.delete).pack(side="left")
 
         # 下方：合计
         self.total_var = tk.StringVar()
@@ -83,3 +90,79 @@ class BillPage:
                                f"　支出 {totals['支出'] / 100:.2f}")
         else:
             self.total_var.set("暂无记录")
+
+    def selected_id(self):
+        """返回表格中选中记录的 id；没选中返回 None"""
+        selected = self.tree.selection()
+        if not selected:
+            messagebox.showwarning("提示", "请先在表格里点选一条记录")
+            return None
+        return int(selected[0])
+
+    def delete(self):
+        record_id = self.selected_id()
+        if record_id is None:
+            return
+        if messagebox.askyesno("确认删除", "确定删除这条记录吗？删除后无法恢复。"):
+            database.delete_record(record_id)
+            self.refresh()
+
+    def edit(self):
+        record_id = self.selected_id()
+        if record_id is None:
+            return
+        row = next(r for r in database.get_records() if r[0] == record_id)
+        _id, type_, cents, category, day, note = row
+
+        win = tk.Toplevel(self.frame)
+        win.title("修改记录")
+        win.grab_set()  # 改完之前不能操作主窗口
+
+        values = [type_, f"{cents / 100:.2f}", category, day, note or ""]
+        variables = [tk.StringVar(value=v) for v in values]
+        type_var, amount_var, category_var, date_var, note_var = variables
+
+        type_box = ttk.Combobox(win, textvariable=type_var,
+                                values=list(self.categories), state="readonly")
+        category_box = ttk.Combobox(win, textvariable=category_var,
+                                    values=self.categories[type_], state="readonly")
+
+        def change_type(event):
+            category_box["values"] = self.categories[type_var.get()]
+            category_var.set("")
+
+        type_box.bind("<<ComboboxSelected>>", change_type)
+
+        rows = [
+            ("类型", type_box),
+            ("金额（元）", ttk.Entry(win, textvariable=amount_var)),
+            ("分类", category_box),
+            ("日期", ttk.Entry(win, textvariable=date_var)),
+            ("备注", ttk.Entry(win, textvariable=note_var)),
+        ]
+        for i, (label, widget) in enumerate(rows):
+            ttk.Label(win, text=label).grid(row=i, column=0, padx=10, pady=5)
+            widget.grid(row=i, column=1, padx=10, pady=5)
+
+        def save():
+            new_cents = parse_amount(amount_var.get())
+            new_day = date_var.get().strip()
+            new_note = note_var.get().strip()
+            if new_cents is None:
+                error = "金额要大于 0，最多两位小数"
+            elif not category_var.get():
+                error = "请选择分类"
+            elif not is_valid_date(new_day):
+                error = "日期格式应为 2026-12-24"
+            elif len(new_note) > 50:
+                error = "备注最多 50 个字"
+            else:
+                database.update_record(record_id, type_var.get(), new_cents,
+                                       category_var.get(), new_day, new_note)
+                win.destroy()
+                self.refresh()
+                return
+            messagebox.showwarning("提示", error, parent=win)
+
+        ttk.Button(win, text="保存修改", command=save).grid(
+            row=len(rows), column=0, columnspan=2, pady=10)
