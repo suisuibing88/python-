@@ -1,5 +1,6 @@
+import csv
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, filedialog
 from datetime import date, datetime
 
 import database
@@ -44,6 +45,7 @@ class BillPage:
         actions.pack(anchor="e")
         ttk.Button(actions, text="修改", command=self.edit).pack(side="left", padx=5)
         ttk.Button(actions, text="删除", command=self.delete).pack(side="left")
+        ttk.Button(actions, text="导出 CSV", command=self.export).pack(side="left", padx=5)
 
         # 下方：合计
         self.total_var = tk.StringVar()
@@ -78,6 +80,8 @@ class BillPage:
             "" if category == "全部" else category,
         )
 
+        self.rows = rows          # 记下当前结果，导出时用
+        self.shown_month = month
         self.tree.delete(*self.tree.get_children())
         totals = {"收入": 0, "支出": 0}
         for _id, kind, cents, cat, day, note in rows:
@@ -90,6 +94,30 @@ class BillPage:
                                f"　支出 {totals['支出'] / 100:.2f}")
         else:
             self.total_var.set("暂无记录")
+
+    def export(self):
+        """把表格里当前显示的记录导出为 CSV"""
+        if not self.rows:
+            messagebox.showwarning("提示", "当前没有可导出的记录")
+            return
+        path = filedialog.asksaveasfilename(
+            defaultextension=".csv",
+            filetypes=[("CSV 文件", "*.csv")],
+            initialfile=f"账单_{self.shown_month or '全部'}.csv",
+        )
+        if not path:  # 用户点了取消
+            return
+        try:
+            # utf-8-sig 让 Excel 正确显示中文
+            with open(path, "w", newline="", encoding="utf-8-sig") as f:
+                writer = csv.writer(f)
+                writer.writerow(["日期", "类型", "分类", "金额", "备注"])
+                for _id, type_, cents, category, day, note in self.rows:
+                    writer.writerow([day, type_, category, f"{cents / 100:.2f}", note])
+        except OSError:
+            messagebox.showerror("导出失败", "无法写入文件，它可能正被 Excel 打开")
+            return
+        messagebox.showinfo("成功", "导出完成")
 
     def selected_id(self):
         """返回表格中选中记录的 id；没选中返回 None"""

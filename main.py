@@ -4,6 +4,7 @@ from datetime import date
 
 import database
 from bill_page import BillPage
+from stats_page import StatsPage
 from validators import parse_amount, is_valid_date
 
 CATEGORIES = {
@@ -21,6 +22,10 @@ class App:
         self.bill_page = BillPage(tabs, CATEGORIES)
         tabs.add(frame, text="记账")
         tabs.add(self.bill_page.frame, text="账单")
+        stats_page = StatsPage(tabs)
+        tabs.add(stats_page.frame, text="统计")
+        # 每次切换标签页都重新统计，保证数据是最新的
+        tabs.bind("<<NotebookTabChanged>>", lambda event: stats_page.refresh())
 
         self.type_var = tk.StringVar(value="支出")
         self.amount_var = tk.StringVar()

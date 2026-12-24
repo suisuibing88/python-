@@ -86,6 +86,20 @@ def delete_record(record_id):
     conn.close()
 
 
+def month_summary(month):
+    """返回某个月每种类型、每个分类的金额合计，金额大的排前面"""
+    conn = sqlite3.connect(DB_PATH)
+    rows = conn.execute(
+        "SELECT type, category, SUM(amount_cents) FROM records "
+        "WHERE date LIKE ? "
+        "GROUP BY type, category "
+        "ORDER BY SUM(amount_cents) DESC",
+        (month + "-%",),
+    ).fetchall()
+    conn.close()
+    return rows
+
+
 if __name__ == "__main__":
     # 直接运行本文件时做一个小测试
     init_db()
